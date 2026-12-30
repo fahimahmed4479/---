@@ -1,0 +1,73 @@
+<!-- Supabase Library -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+  const SUPABASE_URL = 'https://oinhiufginvhlldzeflz.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_Ysi8Pa9mCX28Z9vH3oD3Yg_YD1D3ywW';
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  // ১. কাটা অংশ ঠিক করা: কেন্দ্রীয় নেতৃত্ব রেন্ডার
+  function renderLeadership() {
+    const grid = document.getElementById('about-leadership-grid');
+    if (!grid || typeof state === 'undefined') return;
+    const leaders = state.members.filter(m => m.committee === 'কেন্দ্রীয়');
+    grid.innerHTML = leaders.map(l => `
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-center">
+        <div class="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-emeraldDeep flex items-center justify-center text-2xl font-bold mb-3">
+          ${(l.name || 'স').charAt(0)}
+        </div>
+        <h4 class="font-bold text-slate-800">${l.name}</h4>
+        <p class="text-xs font-semibold text-goldAccent mt-0.5">${l.role}</p>
+        <p class="text-xs text-slate-500 mt-1">${l.branch}</p>
+      </div>
+    `).join('');
+  }
+
+  // ২. Supabase-এ ডেটা সেভ করার ফাংশনসমূহ
+  async function sbSaveMember(member) {
+    const { data, error } = await sb.from('members').insert([member]).select();
+    if (error) console.error('Member save error:', error);
+    return data?.[0] || null;
+  }
+
+  async function sbSaveTransaction(tx) {
+    const { data, error } = await sb.from('transactions').insert([tx]).select();
+    if (error) console.error('Transaction save error:', error);
+    return data?.[0] || null;
+  }
+
+  async function sbSaveEvent(ev) {
+    const { data, error } = await sb.from('events').insert([ev]).select();
+    if (error) console.error('Event save error:', error);
+    return data?.[0] || null;
+  }
+
+  async function sbSaveNotice(notice) {
+    const { data, error } = await sb.from('notices').insert([notice]).select();
+    if (error) console.error('Notice save error:', error);
+    return data?.[0] || null;
+  }
+
+  // ৩. পেজ খুললে Supabase থেকে সর্বশেষ ডেটা লোড করা
+  async function sbSyncDown() {
+    if (typeof state === 'undefined') return;
+    const [m, t, e, n] = await Promise.all([
+      sb.from('members').select('*').order('id', { ascending: false }),
+      sb.from('transactions').select('*').order('id', { ascending: false }),
+      sb.from('events').select('*').order('id', { ascending: false }),
+      sb.from('notices').select('*').order('id', { ascending: false })
+    ]);
+    if (!m.error && m.data?.length) state.members = m.data;
+    if (!t.error && t.data?.length) state.transactions = t.data;
+    if (!e.error && e.data?.length) state.events = e.data;
+    if (!n.error && n.data?.length) state.notices = n.data;
+    if (typeof saveState === 'function') saveState();
+    if (typeof renderDashboard === 'function') renderDashboard();
+    renderLeadership();
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    renderLeadership();
+    sbSyncDown();
+  });
+</script>
